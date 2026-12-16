@@ -105,3 +105,18 @@
 
 - 主キーは文字列で持ち、採番ルールはアプリ側で決めます。
 - 日付は `YYYY-MM-DD`、日時は ISO 8601 で統一します。
+
+## 店舗比較データ（尾山台サンプル）
+
+店舗の同業比較表は `data/oyamadai/` に置いています。列定義の全文は [generic_data_schema.md](../data/oyamadai/generic_data_schema.md)、データ本体は [oyamadai_ramen_comparison_generic.csv](../data/oyamadai/oyamadai_ramen_comparison_generic.csv) です。1行 = 1店舗です。
+
+上記エンティティとの対応は次のとおりです。
+
+| 比較表の列 | 対応先 |
+|---|---|
+| `street_id` / `street_name` | `street.street_id` / `street.name` |
+| `shop_id` / `shop_name` / `industry` | `store.store_id` / `store.name` / `store.category` |
+| `review_*` | `review` の集計値（現時点では未取得） |
+| `retrieved_at` | 取得日 |
+
+判定閾値（商店街内 50m、周辺 1km）は仮置きです。商店街ごとに変える場合は `zone_rule` 列に記録します。
