@@ -73,6 +73,7 @@
     other: 'その他',
   };
   const SENTIMENT_LABELS = { good: '良い点', bad: '改善要望' };
+  const PLATFORM_LABELS = { yahoo_map: 'Yahoo!マップ', tabelog: '食べログ', retty: 'Retty', ekiten: 'エキテン' };
 
   // Parses CSV text, supporting quoted fields, escaped quotes and CRLF line endings.
   function parseCsv(text) {
@@ -262,8 +263,22 @@
         sentiment.textContent = SENTIMENT_LABELS[r.sentiment] || '口コミ';
         const meta = document.createElement('span');
         meta.className = 'review-meta';
-        meta.textContent = [r.platform, r.rating ? `★${r.rating}` : '', r.posted_on].filter(Boolean).join(' ・ ');
+        meta.textContent = [
+          PLATFORM_LABELS[r.platform] || r.platform,
+          r.rating ? `★${r.rating}` : '',
+          r.posted_on,
+          r.checked_on ? `確認 ${r.checked_on}` : '',
+        ].filter(Boolean).join(' ・ ');
         head.append(sentiment, meta);
+        if (r.source_url) {
+          const source = document.createElement('a');
+          source.className = 'ext-link';
+          source.href = r.source_url;
+          source.target = '_blank';
+          source.rel = 'noopener';
+          source.textContent = '出典';
+          head.append(source);
+        }
         const body = document.createElement('p');
         body.className = 'review-body';
         body.textContent = r.summary || EMPTY_TEXT;
