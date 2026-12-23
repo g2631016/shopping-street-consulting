@@ -17,6 +17,29 @@
     'notes',
   ];
   const EMPTY_TEXT = '未取得';
+  const COLUMN_LABELS = {
+    shop_name: '店舗名',
+    industry: '業種',
+    industry_detail: '業種詳細',
+    address: '住所',
+    distance_to_street_m: '距離(m)',
+    zone_judgment: '判定',
+    review_good_summary: '口コミ（良い点）',
+    review_bad_summary: '口コミ（悪い点）',
+    review_source: '口コミ出典',
+    review_count: '口コミ件数',
+    retrieved_at: '取得日',
+    notes: '備考',
+  };
+  const INDUSTRY_LABELS = {
+    ramen: 'ラーメン',
+    cafe: 'カフェ',
+    bakery: 'パン屋',
+    izakaya: '居酒屋',
+    retail: '小売',
+    service: 'サービス',
+    other: 'その他',
+  };
 
   const els = {
     street: document.getElementById('street-select'),
@@ -106,11 +129,16 @@
     const industries = [...new Set(stores.map((s) => s.industry).filter(Boolean))].sort();
     els.industry.replaceChildren();
     els.industry.append(new Option('すべて', ''));
-    industries.forEach((name) => els.industry.append(new Option(name, name)));
+    industries.forEach((name) => els.industry.append(new Option(INDUSTRY_LABELS[name] || name, name)));
+  }
+
+  function isEmptyValue(col, value) {
+    return value === '' || (col === 'review_source' && value === 'none');
   }
 
   function renderTable(rows) {
-    const cols = DISPLAY_COLUMNS.filter((c) => columns.includes(c));
+    // 全店で空の列は表示しない（口コミ等を転記すると自動で現れる）
+    const cols = DISPLAY_COLUMNS.filter((c) => columns.includes(c) && stores.some((s) => !isEmptyValue(c, s[c])));
     const thead = els.table.tHead;
     const tbody = els.table.tBodies[0];
     thead.replaceChildren();
@@ -119,7 +147,7 @@
     const headRow = document.createElement('tr');
     cols.forEach((c) => {
       const th = document.createElement('th');
-      th.textContent = c;
+      th.textContent = COLUMN_LABELS[c] || c;
       headRow.append(th);
     });
     thead.append(headRow);
@@ -129,11 +157,11 @@
       cols.forEach((c) => {
         const td = document.createElement('td');
         const value = store[c];
-        if (value === '') {
+        if (isEmptyValue(c, value)) {
           td.textContent = EMPTY_TEXT;
           td.classList.add('empty');
         } else {
-          td.textContent = value;
+          td.textContent = c === 'industry' ? INDUSTRY_LABELS[value] || value : value;
         }
         tr.append(td);
       });
@@ -152,7 +180,7 @@
       const title = document.createElement('strong');
       title.textContent = store.shop_name;
       const detail = document.createElement('div');
-      detail.textContent = `${store.industry} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
+      detail.textContent = `${INDUSTRY_LABELS[store.industry] || store.industry} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
       popup.append(title, detail);
       L.marker([lat, lon]).bindPopup(popup).addTo(markerLayer);
       points.push([lat, lon]);
