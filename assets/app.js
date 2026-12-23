@@ -175,7 +175,7 @@
 
   function groupOptions() {
     const keys = new Set(stores.map(groupOf));
-    return GROUP_ORDER.filter((k) => keys.has(k)).map((k) => ({ value: k, label: groupLabel(k) }));
+    return [...GROUP_ORDER.filter((k) => keys.has(k)), ...[...keys].filter((k) => k && !GROUP_ORDER.includes(k))].map((k) => ({ value: k, label: groupLabel(k) }));
   }
 
   function sortByGroup(list) {
@@ -234,13 +234,13 @@
     const wrap = document.createElement('div');
     wrap.className = 'reviews';
     const heading = document.createElement('h3');
-    heading.textContent = `口コミ（${list.length} 件）`;
+    heading.textContent = "口コミ要約（" + list.length + " 項目）";
     wrap.append(heading);
 
     if (list.length === 0) {
       const note = document.createElement('p');
       note.className = 'note';
-      note.textContent = '口コミは未入力です。掲載元の要約を data/oyamadai/reviews.csv に追加すると表示されます。';
+      note.textContent = '口コミは未入力です。掲載元の要約を 対象商店街の reviews.csv に追加すると表示されます。';
       wrap.append(note);
       return wrap;
     }
@@ -301,7 +301,7 @@
         .join('・');
       if (isEmptyValue('review_good_summary', s.review_good_summary)) s.review_good_summary = join('good');
       if (isEmptyValue('review_bad_summary', s.review_bad_summary)) s.review_bad_summary = join('bad');
-      if (isEmptyValue('review_count', s.review_count)) s.review_count = String(mine.length);
+      // 要約の項目数と掲載元の口コミ件数は別に扱う。
       if (isEmptyValue('review_source', s.review_source)) {
         s.review_source = [...new Set(mine.map((r) => PLATFORM_LABELS[r.platform] || r.platform))].join('・');
       }
@@ -353,6 +353,7 @@
   }
 
   function initMap() {
+    if (typeof L === 'undefined') { $('map').textContent = '地図ライブラリを読み込めませんでした。通信環境を確認してください。店舗一覧は引き続き利用できます。'; return; }
     map = L.map('map');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -363,6 +364,7 @@
   }
 
   function renderMap(rows) {
+    if (!map || !markerLayer || !$('map').offsetWidth) return;
     markerLayer.clearLayers();
     const points = [];
     rows.forEach((store) => {
@@ -375,7 +377,9 @@
       const detail = document.createElement('div');
       detail.textContent = `${industryLabel(store.industry)} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
       popup.append(title, detail);
-      L.marker([lat, lon]).bindPopup(popup).addTo(markerLayer);
+      const cardButton = document.createElement('button'); cardButton.type = 'button'; cardButton.className = 'popup-card'; cardButton.textContent = '店舗カルテを見る →'; cardButton.addEventListener('click', () => openStore(stores.indexOf(store))); popup.append(cardButton);
+      const colors = { cafe: '#007b78', bakery: '#b66621', ramen: '#c34f45', izakaya: '#9460a9', retail: '#4379aa', service: '#647846' };
+      L.circleMarker([lat, lon], { radius: 8, color: '#ffffff', weight: 2, fillColor: colors[store.industry] || '#526b75', fillOpacity: 1 }).bindPopup(popup).addTo(markerLayer);
       points.push([lat, lon]);
     });
     if (points.length > 0) {
@@ -425,8 +429,9 @@
 
   function renderMapTab() {
     const industry = els.mapIndustry.value;
-    const rows = industry ? stores.filter((s) => groupOf(s) === industry) : stores;
+    const query = $('map-search').value.trim().toLocaleLowerCase(); const zone = $('map-zone').value; const rows = stores.filter((s) => (!industry || groupOf(s) === industry) && (!zone || s.zone_judgment === zone) && (!query || [s.shop_name, s.address, s.industry, s.industry_detail].join(' ').toLocaleLowerCase().includes(query)));
     const withoutCoords = rows.filter((s) => s.lat === '' || s.lon === '').length;
+    renderDirectory(rows);
     renderMapTable(rows);
     renderMap(rows);
     setStatus(`表示 ${rows.length} 件 / 全 ${stores.length} 件` +
@@ -486,7 +491,7 @@
     });
 
     [
-      ['口コミ件数', (s) => String(reviewsOf(s).length)],
+      ['入力済み要約', (s) => String(reviewsOf(s).length) + ' 項目'],
       ['良い点（カテゴリ別）', (s) => categorySummary(s, 'good')],
       ['改善要望（カテゴリ別）', (s) => categorySummary(s, 'bad')],
     ].forEach(([label, pick]) => {
@@ -546,11 +551,11 @@
       ['業種詳細', store.industry_detail],
       ['口コミ（良い点）', store.review_good_summary],
       ['口コミ（悪い点）', store.review_bad_summary],
-      ['口コミ件数', store.review_count],
+      ['掲載元の表示値', store.review_count ? store.review_count + '（単位は出典参照）' : ''],
       ['取得日', store.retrieved_at],
     ].forEach(([label, value]) => dl.append(dataRow(label, value)));
 
-    const sameIndustry = stores.filter((s) => s !== store && s.industry === store.industry);
+    const sameIndustry = stores.filter((s) => s !== store && groupOf(s) === groupOf(store));
     const peers = document.createElement('p');
     peers.className = 'note';
     peers.textContent = sameIndustry.length
@@ -601,7 +606,7 @@
   }
 
   function renderStructure() {
-    const keys = GROUP_ORDER.filter((k) => stores.some((s) => groupOf(s) === k));
+    const keys = groupOptions().map((g) => g.value);
     renderBars(els.industryBars, keys.map((k) => ({
       label: groupLabel(k),
       count: stores.filter((s) => groupOf(s) === k).length,
@@ -624,7 +629,7 @@
     }
     const badTop = topCategories(reviewsOf(store).filter((r) => r.sentiment === 'bad'))[0];
     if (badTop) {
-      out.push(`改善要望は「${badTop.label}」に関するものが多いです（${badTop.count}件）。該当する点の見直しを検討できます。`);
+      out.push(`改善要望は「${badTop.label}」に関するものが多いです（${badTop.count}項目）。該当する点の見直しを検討できます。`);
     }
     if (store.zone_judgment === ZONES[1] && Number(store.distance_to_street_m) > 500) {
       out.push('商店街から500m超です。通り沿いの案内や共同企画で、来街者の回遊を促す余地があります。');
@@ -645,7 +650,7 @@
     }
     const badTop = topCategories(reviews.filter((r) => r.sentiment === 'bad'))[0];
     if (badTop && badTop.count >= 2) {
-      out.push(`改善要望は「${badTop.label}」が最多（${badTop.count}件）です。商店街全体で共有できる課題かもしれません。`);
+      out.push(`改善要望は「${badTop.label}」が最多（${badTop.count}項目）です。商店街全体で共有できる課題か、追加調査で確認しましょう。`);
     }
     CANDIDATE_INDUSTRIES.forEach((v) => {
       if (!stores.some((s) => s.industry === v)) {
@@ -691,7 +696,7 @@
     const items = [
       ['店舗数', `${stores.length} 軒`],
       ['商店街内 / 周辺', `${stores.filter((s) => s.zone_judgment === ZONES[0]).length} / ${stores.filter((s) => s.zone_judgment === ZONES[1]).length}`],
-      ['口コミ件数', `${reviews.length} 件`],
+      ['入力済み要約', String(reviews.length) + ' 項目'],
       ['口コミ入力済み', `${reviewed} / ${stores.length} 軒`],
       ['業種の数', `${industriesInData().length} 種類`],
       ['最新の取得日', dates.length ? dates[dates.length - 1] : EMPTY_TEXT],
@@ -719,6 +724,7 @@
     renderCompare();
     renderCard();
     renderStructure();
+    renderDashboard();
     renderSummary();
     renderSuggestions();
   }
@@ -726,6 +732,7 @@
   async function loadStreet(street) {
     setStatus('読み込み中…');
     stores = sortByGroup(await fetchCsv(street.dataset));
+    $("dashboard-title").textContent = street.street_name + " の概要";
     els.streetLink.href = `https://www.openstreetmap.org/${street.street_osm_id}`;
     els.streetLink.textContent = `${street.street_name}の道路をOpenStreetMapで見る`;
     labelDuplicateNames(stores);
@@ -738,7 +745,7 @@
   function showTab(id) {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === id));
-    if (id === 'tab-map' && map) map.invalidateSize();
+    if (id === 'tab-map' && map) { map.invalidateSize(); renderMapTab(); }
   }
 
   function showError(err) {
@@ -762,5 +769,127 @@
     }
   }
 
+  function openStore(index) {
+    els.cardStore.value = String(index);
+    renderCard();
+    showTab('tab-card');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderDirectory(rows) {
+    const list = $('directory-list');
+    list.replaceChildren();
+    $('directory-count').textContent = rows.length + ' 軒';
+    if (!rows.length) {
+      const empty = document.createElement('p');
+      empty.className = 'note directory-empty';
+      empty.textContent = '条件に合う店舗がありません。検索条件を変更してください。';
+      list.append(empty);
+    }
+    rows.forEach((store) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'directory-item';
+      const name = document.createElement('strong');
+      name.textContent = store.display;
+      const meta = document.createElement('span');
+      meta.textContent = groupLabel(groupOf(store)) + ' · ' + (store.zone_judgment || '判定なし') + ' · ' + (store.distance_to_street_m || '—') + 'm';
+      button.append(name, meta);
+      button.addEventListener('click', () => {
+        const lat = Number(store.lat), lon = Number(store.lon);
+        if (map && store.lat && store.lon && Number.isFinite(lat) && Number.isFinite(lon)) {
+          map.setView([lat, lon], 17);
+          list.querySelectorAll('.directory-item').forEach((item) => item.classList.remove('selected'));
+          button.classList.add('selected');
+        } else {
+          openStore(stores.indexOf(store));
+        }
+      });
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'directory-card-link';
+      card.textContent = 'カルテ →';
+      card.addEventListener('click', () => openStore(stores.indexOf(store)));
+      const row = document.createElement('div');
+      row.className = 'directory-row';
+      row.append(button, card);
+      list.append(row);
+    });
+  }
+
+  function renderDashboard() {
+    const reviewed = stores.filter(hasReview).length;
+    const stats = [
+      ['登録店舗', stores.length + ' 軒', '対象地域の登録データ'],
+      ['商店街内', stores.filter((s) => s.zone_judgment === '商店街内').length + ' 軒', '現在の距離判定'],
+      ['業種', industriesInData().length + ' 種類', '登録された業種'],
+      ['口コミ入力済み', reviewed + ' / ' + stores.length, '要約がある店舗']
+    ];
+    const box = $('dashboard-stats');
+    box.replaceChildren();
+    stats.forEach(([label, value, note]) => {
+      const el = document.createElement('div');
+      el.className = 'stat-card';
+      const a = document.createElement('span'); a.textContent = label;
+      const b = document.createElement('strong'); b.textContent = value;
+      const c = document.createElement('small'); c.textContent = note;
+      el.append(a, b, c); box.append(el);
+    });
+    const groups = $('dashboard-groups');
+    groups.replaceChildren();
+    [...new Set(stores.map(groupOf))].filter(Boolean)
+      .sort((a,b) => stores.filter(s => groupOf(s) === b).length - stores.filter(s => groupOf(s) === a).length)
+      .forEach((key) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'group-button';
+        const label = document.createElement('span'); label.textContent = groupLabel(key);
+        const count = document.createElement('strong'); count.textContent = stores.filter(s => groupOf(s) === key).length + ' 軒 →';
+        btn.append(label, count);
+        btn.addEventListener('click', () => {
+          els.mapIndustry.value = key;
+          $('map-search').value = ''; $('map-zone').value = '';
+          showTab('tab-map'); renderMapTab();
+        });
+        groups.append(btn);
+      });
+    const actions = $('dashboard-actions');
+    actions.replaceChildren();
+    [['同業比較', '業種ごとの特徴と口コミを確認', 'tab-compare'],
+     ['店舗カルテ', '店舗ごとの情報と改善の仮説を確認', 'tab-card'],
+     ['全体の改善案', '商店街全体の仮説を検討', 'tab-overview']].forEach(([title, desc, id]) => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'action-button';
+      const a = document.createElement('strong'); a.textContent = title + ' →';
+      const b = document.createElement('span'); b.textContent = desc;
+      btn.append(a,b); btn.addEventListener('click', () => showTab(id)); actions.append(btn);
+    });
+  }
+
+  function exportVisibleStores() {
+    const query = $('map-search').value.trim().toLocaleLowerCase();
+    const zone = $('map-zone').value;
+    const industry = els.mapIndustry.value;
+    const rows = stores.filter((s) => (!industry || groupOf(s) === industry) &&
+      (!zone || s.zone_judgment === zone) &&
+      (!query || [s.shop_name, s.address, s.industry, s.industry_detail].join(' ').toLocaleLowerCase().includes(query)));
+    const fields = ['shop_name', 'industry', 'industry_detail', 'address', 'distance_to_street_m',
+      'zone_judgment', 'review_good_summary', 'review_bad_summary', 'review_source', 'review_count',
+      'review_source_url', 'retrieved_at', 'shop_id'];
+    const quote = (value) => '"' + String(value || '').replace(/"/g, '""') + '"';
+    const lines = [fields.map(quote).join(',')].concat(rows.map((s) => fields.map((f) => quote(s[f])).join(',')));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'shopping-street-stores.csv'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $('export-stores').addEventListener('click', exportVisibleStores);
+  $('print-report').addEventListener('click', () => window.print());
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
+  $('map-search').addEventListener('input', renderMapTab);
+  $('map-zone').addEventListener('change', renderMapTab);
   init();
 })();
+
+
+
+

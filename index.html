@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>商店街・同業比較マップ</title>
+  <title>商店街コンサルティング</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="assets/style.css?v=20261223-5">
+  <link rel="stylesheet" href="assets/style.css?v=20261223-13">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">商</span>
       <div>
-        <h1>商店街・同業比較マップ</h1>
-        <p class="lead">店舗データから地図・同業比較・改善の仮説を表示</p>
+        <h1>商店街コンサルティング</h1>
+        <p class="lead">地域の店舗分析と施策づくり</p>
       </div>
     </div>
     <label class="street-picker">
@@ -29,7 +29,8 @@
   </div>
 
   <nav class="tabs" aria-label="表示切替">
-    <button type="button" class="tab active" data-tab="tab-map">地図・一覧</button>
+    <button type="button" class="tab active" data-tab="tab-dashboard">ダッシュボード</button>
+    <button type="button" class="tab" data-tab="tab-map">地図・一覧</button>
     <button type="button" class="tab" data-tab="tab-compare">同業比較</button>
     <button type="button" class="tab" data-tab="tab-card">店舗カルテ</button>
     <button type="button" class="tab" data-tab="tab-structure">業種構成</button>
@@ -37,17 +38,37 @@
   </nav>
 
   <main>
-    <section id="tab-map" class="tab-panel active">
-      <div class="panel-controls">
-        <label>業種 <select id="map-industry"></select></label>
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="dashboard-hero">
+        <div class="eyebrow">AREA INTELLIGENCE</div>
+        <h2 id="dashboard-title">商店街の概要</h2>
+        <p>店舗の分布と口コミの入力状況を確認し、比較や改善の検討を始めましょう。</p>
+        <div class="hero-actions">
+          <button type="button" class="primary-action" data-go="tab-map">地図を見る →</button>
+          <button type="button" class="secondary-action" data-go="tab-compare">同業を比較</button>
+        </div>
       </div>
-      <div id="map" aria-label="店舗の地図"></div>
-      <div class="table-wrap">
+      <div id="dashboard-stats" class="dashboard-stats" aria-live="polite"></div>
+      <div class="dashboard-columns">
+        <section class="surface"><div class="eyebrow">EXPLORE</div><h2>業種から探す</h2><div id="dashboard-groups" class="group-list"></div></section>
+        <section class="surface"><div class="eyebrow">NEXT ACTION</div><h2>分析の入口</h2><div id="dashboard-actions" class="action-list"></div></section>
+      </div>
+    </section>
+    <section id="tab-map" class="tab-panel">
+      <div class="section-heading"><div class="eyebrow">STORE EXPLORER</div><h2>地図・店舗一覧</h2><p class="note">店舗を検索して、地図と一覧を連動させます。</p></div>
+      <div class="panel-controls">
+        <label>業種 <select id="map-industry"></select></label><label>検索 <input id="map-search" type="search" placeholder="店舗名・住所"></label><label>範囲 <select id="map-zone"><option value="">すべて</option><option>商店街内</option><option>商店街周辺</option></select></label><button type="button" id="export-stores" class="utility-button">表示店舗を CSV 出力</button>
+      </div>
+      <div class="explorer-layout">
+        <div id="map" aria-label="店舗の地図"></div>
+        <aside class="directory"><div class="directory-heading"><strong>店舗を探す</strong><span id="directory-count"></span></div><div id="directory-list"></div></aside>
+      </div>
+      <details class="table-details"><summary>店舗データの詳細表</summary><div class="table-wrap">
         <table id="shop-table">
           <thead></thead>
           <tbody></tbody>
         </table>
-      </div>
+      </div></details>
     </section>
 
     <section id="tab-compare" class="tab-panel">
@@ -79,7 +100,7 @@
     </section>
 
     <section id="tab-overview" class="tab-panel">
-      <div id="summary" class="summary"></div>
+      <div class="section-heading"><div class="eyebrow">AREA REPORT</div><h2>商店街の分析レポート</h2><button type="button" id="print-report" class="utility-button">印刷・PDF 保存</button></div><div id="summary" class="summary"></div>
       <h2>改善の仮説</h2>
       <p class="note">データの欠け・立地・業種構成から機械的に出した仮説です。AIによる生成ではないため、現地確認と合わせて使ってください。</p>
       <h3>商店街全体</h3>
@@ -96,6 +117,9 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="assets/app.js?v=20261223-11"></script>
+  <script src="assets/app.js?v=20261223-13"></script>
 </body>
 </html>
+
+
+
