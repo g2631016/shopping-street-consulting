@@ -361,6 +361,16 @@
       th.textContent = COLUMN_LABELS[c] || c;
       headRow.append(th);
     });
+    const reviewColumns = [
+      { label: '口コミ件数', pick: (s) => String(reviewsOf(s).length) },
+      { label: '良い点（カテゴリ別）', pick: (s) => categorySummary(s, 'good') },
+      { label: '改善要望（カテゴリ別）', pick: (s) => categorySummary(s, 'bad') },
+    ];
+    reviewColumns.forEach((col) => {
+      const th = document.createElement('th');
+      th.textContent = col.label;
+      headRow.append(th);
+    });
     thead.append(headRow);
 
     rows.forEach((store) => {
@@ -379,6 +389,17 @@
           } else {
             td.textContent = value;
           }
+        }
+        tr.append(td);
+      });
+      reviewColumns.forEach((col) => {
+        const td = document.createElement('td');
+        const value = col.pick(store);
+        if (value === '') {
+          td.textContent = EMPTY_TEXT;
+          td.classList.add('empty');
+        } else {
+          td.textContent = value;
         }
         tr.append(td);
       });
