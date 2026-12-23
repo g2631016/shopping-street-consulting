@@ -290,6 +290,22 @@
     return wrap;
   }
 
+  // 口コミファイルの内容を、店舗の「口コミ（良い点）」「口コミ（悪い点）」などの欄に反映する
+  function applyReviewSummaries() {
+    stores.forEach((s) => {
+      const mine = reviewsOf(s);
+      if (mine.length === 0) return;
+      const join = (sentiment) => mine
+        .filter((r) => r.sentiment === sentiment && r.summary)
+        .map((r) => r.summary)
+        .join('・');
+      s.review_good_summary = join('good');
+      s.review_bad_summary = join('bad');
+      s.review_count = String(mine.length);
+      s.review_source = [...new Set(mine.map((r) => PLATFORM_LABELS[r.platform] || r.platform))].join('・');
+    });
+  }
+
   // 口コミの読み込み（口コミファイルがない商店街は空として扱う）
   async function loadReviews(datasetPath) {
     const path = datasetPath.replace(/[^/]+$/, 'reviews.csv');
@@ -694,6 +710,7 @@
     els.streetLink.textContent = `${street.street_name}の道路をOpenStreetMapで見る`;
     labelDuplicateNames(stores);
     reviews = await loadReviews(street.dataset);
+    applyReviewSummaries();
     columns = stores.length ? Object.keys(stores[0]) : [];
     populateAll();
   }
