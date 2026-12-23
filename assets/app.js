@@ -6,7 +6,7 @@
   const TABLE_COLUMNS = [
     'shop_name', 'industry', 'industry_detail', 'address', 'distance_to_street_m',
     'zone_judgment', 'review_good_summary', 'review_bad_summary', 'review_source',
-    'review_count', 'retrieved_at', 'notes',
+    'review_count', 'retrieved_at',
   ];
   const COLUMN_LABELS = {
     shop_name: '店舗名',
@@ -446,7 +446,7 @@
     thead.append(headRow);
 
     const fields = ['industry_detail', 'address', 'distance_to_street_m', 'zone_judgment',
-      'review_good_summary', 'review_bad_summary', 'review_count', 'notes'];
+      'review_good_summary', 'review_bad_summary', 'review_count'];
     fields.forEach((field) => {
       const tr = document.createElement('tr');
       const label = document.createElement('th');
@@ -529,7 +529,6 @@
       ['口コミ（悪い点）', store.review_bad_summary],
       ['口コミ件数', store.review_count],
       ['取得日', store.retrieved_at],
-      ['備考', store.notes],
     ].forEach(([label, value]) => dl.append(dataRow(label, value)));
 
     const sameIndustry = stores.filter((s) => s !== store && s.industry === store.industry);
