@@ -167,8 +167,17 @@
 
   // 件数の多いカテゴリを「味 2・待ち時間 1」の形式で返す（口コミがなければ空文字）
   function categorySummary(store, sentiment) {
-    return topCategories(reviewsOf(store).filter((r) => r.sentiment === sentiment))
-      .map((c) => `${c.label} ${c.count}`).join('・');
+    const list = reviewsOf(store).filter((r) => r.sentiment === sentiment);
+    return Object.keys(REVIEW_CATEGORY_LABELS)
+      .map((key) => ({ key, count: list.filter((r) => (r.category || 'other') === key).length }))
+      .filter((c) => c.count > 0)
+      .map((c) => `${REVIEW_CATEGORY_LABELS[c.key]} ${c.count}`)
+      .join('・');
+  }
+
+  // 良い点を先、改善要望を後に並べる
+  function sortBySentiment(list) {
+    return [...list].sort((a, b) => (a.sentiment === 'bad') - (b.sentiment === 'bad'));
   }
 
   function topCategories(list) {
@@ -198,30 +207,34 @@
       return wrap;
     }
 
-    const ul = document.createElement('ul');
-    ul.className = 'review-list';
-    list.forEach((r) => {
-      const li = document.createElement('li');
-      li.className = `review review-${r.sentiment || 'good'}`;
-      const head = document.createElement('div');
-      head.className = 'review-head';
-      const sentiment = document.createElement('span');
-      sentiment.className = 'sentiment';
-      sentiment.textContent = SENTIMENT_LABELS[r.sentiment] || '口コミ';
-      const category = document.createElement('span');
-      category.className = 'category';
-      category.textContent = REVIEW_CATEGORY_LABELS[r.category] || r.category || 'その他';
-      const meta = document.createElement('span');
-      meta.className = 'review-meta';
-      meta.textContent = [r.platform, r.rating ? `★${r.rating}` : '', r.posted_on].filter(Boolean).join(' ・ ');
-      head.append(sentiment, category, meta);
-      const body = document.createElement('p');
-      body.className = 'review-body';
-      body.textContent = r.summary || EMPTY_TEXT;
-      li.append(head, body);
-      ul.append(li);
+    Object.keys(REVIEW_CATEGORY_LABELS).forEach((key) => {
+      const group = list.filter((r) => (r.category || 'other') === key);
+      if (group.length === 0) return;
+      const groupHeading = document.createElement('h4');
+      groupHeading.className = 'review-group-title';
+      groupHeading.textContent = `${REVIEW_CATEGORY_LABELS[key]}（${group.length} 件）`;
+      const ul = document.createElement('ul');
+      ul.className = 'review-list';
+      sortBySentiment(group).forEach((r) => {
+        const li = document.createElement('li');
+        li.className = `review review-${r.sentiment || 'good'}`;
+        const head = document.createElement('div');
+        head.className = 'review-head';
+        const sentiment = document.createElement('span');
+        sentiment.className = 'sentiment';
+        sentiment.textContent = SENTIMENT_LABELS[r.sentiment] || '口コミ';
+        const meta = document.createElement('span');
+        meta.className = 'review-meta';
+        meta.textContent = [r.platform, r.rating ? `★${r.rating}` : '', r.posted_on].filter(Boolean).join(' ・ ');
+        head.append(sentiment, meta);
+        const body = document.createElement('p');
+        body.className = 'review-body';
+        body.textContent = r.summary || EMPTY_TEXT;
+        li.append(head, body);
+        ul.append(li);
+      });
+      wrap.append(groupHeading, ul);
     });
-    wrap.append(ul);
     return wrap;
   }
 

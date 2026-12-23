@@ -447,6 +447,12 @@ td.empty {
   margin-top: 20px;
 }
 
+.review-group-title {
+  margin: 16px 0 8px;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
 .review-list {
   display: flex;
   flex-direction: column;
