@@ -318,6 +318,23 @@
     }
   }
 
+  function externalLink(href, text) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'ext-link';
+    a.textContent = text;
+    return a;
+  }
+
+  // 店舗の出典URL（店舗データ → 口コミファイルの順）
+  function sourceUrlOf(store) {
+    if (store.review_source_url) return store.review_source_url;
+    const first = reviewsOf(store).find((r) => r.source_url);
+    return first ? first.source_url : '';
+  }
+
   function osmLink(id, text) {
     const a = document.createElement('a');
     a.href = `https://www.openstreetmap.org/${id}`;
@@ -394,6 +411,8 @@
             td.append(makeChip(value));
           } else if (c === 'shop_name') {
             td.append(osmLink(store.shop_id, value));
+          } else if (c === 'review_source' && sourceUrlOf(store)) {
+            td.append(externalLink(sourceUrlOf(store), value));
           } else {
             td.textContent = value;
           }
