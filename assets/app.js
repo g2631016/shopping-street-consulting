@@ -149,6 +149,13 @@
 
   // ---- 地図・一覧 ----
 
+  function makeChip(value) {
+    const chip = document.createElement('span');
+    chip.className = `chip chip-${value || 'other'}`;
+    chip.textContent = industryLabel(value);
+    return chip;
+  }
+
   function initMap() {
     map = L.map('map');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -204,7 +211,11 @@
           td.textContent = EMPTY_TEXT;
           td.classList.add('empty');
         } else {
-          td.textContent = c === 'industry' ? industryLabel(value) : value;
+          if (c === 'industry') {
+            td.append(makeChip(value));
+          } else {
+            td.textContent = value;
+          }
         }
         tr.append(td);
       });
@@ -300,8 +311,10 @@
     const title = document.createElement('h2');
     title.textContent = store.shop_name;
     const meta = document.createElement('p');
-    meta.className = 'note';
-    meta.textContent = `${industryLabel(store.industry)} ・ ${store.zone_judgment || '判定なし'} ・ 商店街から ${store.distance_to_street_m || '-'}m`;
+    meta.className = 'meta';
+    const zone = document.createElement('span');
+    zone.textContent = `${store.zone_judgment || '判定なし'} ・ 商店街から ${store.distance_to_street_m || '-'}m`;
+    meta.append(makeChip(store.industry), zone);
 
     const dl = document.createElement('dl');
     dl.className = 'card-grid';

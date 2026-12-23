@@ -9,24 +9,30 @@
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header>
-    <h1>商店街・同業比較マップ</h1>
-    <p class="lead">店舗データ（CSV）から、地図・同業比較・店舗カルテ・業種構成・改善の仮説を表示します。</p>
-  </header>
-
-  <section class="controls" aria-label="商店街">
-    <label>商店街
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">商</span>
+      <div>
+        <h1>商店街・同業比較マップ</h1>
+        <p class="lead">店舗データから地図・同業比較・改善の仮説を表示</p>
+      </div>
+    </div>
+    <label class="street-picker">
+      <span>商店街</span>
       <select id="street-select"></select>
     </label>
+  </header>
+
+  <div class="status-bar">
     <p id="status" class="status" role="status"></p>
-  </section>
+  </div>
 
   <nav class="tabs" aria-label="表示切替">
     <button type="button" class="tab active" data-tab="tab-map">地図・一覧</button>
     <button type="button" class="tab" data-tab="tab-compare">同業比較</button>
     <button type="button" class="tab" data-tab="tab-card">店舗カルテ</button>
     <button type="button" class="tab" data-tab="tab-structure">業種構成</button>
-    <button type="button" class="tab" data-tab="tab-overview">商店街全体・改善の仮説</button>
+    <button type="button" class="tab" data-tab="tab-overview">全体・改善の仮説</button>
   </nav>
 
   <main>
