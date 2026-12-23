@@ -33,6 +33,10 @@
   };
   // 商店街に業種が無いときに「未登録」として示す候補
   const CANDIDATE_INDUSTRIES = ['ramen', 'cafe', 'bakery', 'izakaya', 'retail', 'service'];
+  // 表示順（カフェ → パン屋 → ラーメン → その他）。「その他」は industry_detail で分ける
+  const GROUP_ORDER = ['cafe', 'bakery', 'ramen', 'izakaya', 'retail', 'service',
+    'other:restaurant', 'other:fast_food', 'other'];
+  const OTHER_GROUP_LABELS = { restaurant: '飲食店', fast_food: 'ファストフード' };
   const ZONES = ['商店街内', '商店街周辺'];
 
   const $ = (id) => document.getElementById(id);
@@ -155,8 +159,29 @@
     return [...new Set(stores.map((s) => s.industry).filter(Boolean))].sort();
   }
 
-  function industryOptions() {
-    return industriesInData().map((v) => ({ value: v, label: industryLabel(v) }));
+  function groupOf(store) {
+    if (store.industry === 'other' && OTHER_GROUP_LABELS[store.industry_detail]) {
+      return `other:${store.industry_detail}`;
+    }
+    return store.industry;
+  }
+
+  function groupLabel(key) {
+    if (key.startsWith('other:')) return `その他（${OTHER_GROUP_LABELS[key.slice(6)]}）`;
+    return industryLabel(key);
+  }
+
+  function groupOptions() {
+    const keys = new Set(stores.map(groupOf));
+    return GROUP_ORDER.filter((k) => keys.has(k)).map((k) => ({ value: k, label: groupLabel(k) }));
+  }
+
+  function sortByGroup(list) {
+    const rank = (s) => {
+      const i = GROUP_ORDER.indexOf(groupOf(s));
+      return i === -1 ? GROUP_ORDER.length : i;
+    };
+    return [...list].sort((a, b) => rank(a) - rank(b));
   }
 
   // ---- 地図・一覧 ----
@@ -324,7 +349,7 @@
 
   function renderMapTab() {
     const industry = els.mapIndustry.value;
-    const rows = industry ? stores.filter((s) => s.industry === industry) : stores;
+    const rows = industry ? stores.filter((s) => groupOf(s) === industry) : stores;
     const withoutCoords = rows.filter((s) => s.lat === '' || s.lon === '').length;
     renderMapTable(rows);
     renderMap(rows);
@@ -336,7 +361,7 @@
 
   function renderCompare() {
     const industry = els.compareIndustry.value;
-    const rows = stores.filter((s) => s.industry === industry);
+    const rows = stores.filter((s) => groupOf(s) === industry);
     const thead = els.compareTable.tHead;
     const tbody = els.compareTable.tBodies[0];
     thead.replaceChildren();
@@ -349,7 +374,7 @@
     const inside = rows.filter((s) => s.zone_judgment === ZONES[0]).length;
     const reviewed = rows.filter(hasReview).length;
     els.compareNote.textContent =
-      `${industryLabel(industry)} ${rows.length} 軒（商店街内 ${inside} / 周辺 ${rows.length - inside}）。` +
+      `${groupLabel(industry)} ${rows.length} 軒（商店街内 ${inside} / 周辺 ${rows.length - inside}）。` +
       `口コミを入力済みは ${reviewed} 軒です。未取得の項目は「${EMPTY_TEXT}」と表示しています。`;
 
     const headRow = document.createElement('tr');
@@ -501,10 +526,10 @@
   }
 
   function renderStructure() {
-    const industries = [...new Set([...CANDIDATE_INDUSTRIES, ...industriesInData()])];
-    renderBars(els.industryBars, industries.map((v) => ({
-      label: industryLabel(v),
-      count: stores.filter((s) => s.industry === v).length,
+    const keys = GROUP_ORDER.filter((k) => CANDIDATE_INDUSTRIES.includes(k) || stores.some((s) => groupOf(s) === k));
+    renderBars(els.industryBars, keys.map((k) => ({
+      label: groupLabel(k),
+      count: stores.filter((s) => groupOf(s) === k).length,
     })));
     renderBars(els.zoneBars, ZONES.map((z) => ({
       label: z,
@@ -612,8 +637,8 @@
   // ---- 読み込み・画面の組み立て ----
 
   function populateAll() {
-    fillSelect(els.mapIndustry, industryOptions(), 'すべて');
-    fillSelect(els.compareIndustry, industryOptions());
+    fillSelect(els.mapIndustry, groupOptions(), 'すべて');
+    fillSelect(els.compareIndustry, groupOptions());
     fillSelect(els.cardStore, stores.map((s, idx) => ({ value: idx, label: s.shop_name })));
     renderMapTab();
     renderCompare();
@@ -625,7 +650,7 @@
 
   async function loadStreet(street) {
     setStatus('読み込み中…');
-    stores = await fetchCsv(street.dataset);
+    stores = sortByGroup(await fetchCsv(street.dataset));
     reviews = await loadReviews(street.dataset);
     columns = stores.length ? Object.keys(stores[0]) : [];
     populateAll();
