@@ -11,27 +11,74 @@
 <body>
   <header>
     <h1>商店街・同業比較マップ</h1>
-    <p class="lead">データは <code>data/</code> 配下の CSV から読み込みます。</p>
+    <p class="lead">店舗データ（CSV）から、地図・同業比較・店舗カルテ・業種構成・改善の仮説を表示します。</p>
   </header>
 
-  <section class="controls" aria-label="絞り込み">
+  <section class="controls" aria-label="商店街">
     <label>商店街
       <select id="street-select"></select>
-    </label>
-    <label>業種
-      <select id="industry-select"></select>
     </label>
     <p id="status" class="status" role="status"></p>
   </section>
 
-  <main>
-    <div id="map" aria-label="店舗の地図"></div>
+  <nav class="tabs" aria-label="表示切替">
+    <button type="button" class="tab active" data-tab="tab-map">地図・一覧</button>
+    <button type="button" class="tab" data-tab="tab-compare">同業比較</button>
+    <button type="button" class="tab" data-tab="tab-card">店舗カルテ</button>
+    <button type="button" class="tab" data-tab="tab-structure">業種構成</button>
+    <button type="button" class="tab" data-tab="tab-overview">商店街全体・改善の仮説</button>
+  </nav>
 
-    <section class="table-wrap" aria-label="比較表">
-      <table id="shop-table">
-        <thead></thead>
-        <tbody></tbody>
-      </table>
+  <main>
+    <section id="tab-map" class="tab-panel active">
+      <div class="panel-controls">
+        <label>業種 <select id="map-industry"></select></label>
+      </div>
+      <div id="map" aria-label="店舗の地図"></div>
+      <div class="table-wrap">
+        <table id="shop-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-compare" class="tab-panel">
+      <div class="panel-controls">
+        <label>業種 <select id="compare-industry"></select></label>
+      </div>
+      <p id="compare-note" class="note"></p>
+      <div class="table-wrap">
+        <table id="compare-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-card" class="tab-panel">
+      <div class="panel-controls">
+        <label>店舗 <select id="card-store"></select></label>
+      </div>
+      <article id="card" class="card"></article>
+    </section>
+
+    <section id="tab-structure" class="tab-panel">
+      <h2>業種構成</h2>
+      <p class="note">候補業種のうち、この商店街に登録がない業種は 0 件と表示します。</p>
+      <div id="industry-bars" class="bars"></div>
+      <h2>判定（商店街内・周辺）</h2>
+      <div id="zone-bars" class="bars"></div>
+    </section>
+
+    <section id="tab-overview" class="tab-panel">
+      <div id="summary" class="summary"></div>
+      <h2>改善の仮説</h2>
+      <p class="note">データの欠け・立地・業種構成から機械的に出した仮説です。AIによる生成ではないため、現地確認と合わせて使ってください。</p>
+      <h3>商店街全体</h3>
+      <ul id="street-suggestions" class="suggestions"></ul>
+      <h3>店舗ごと</h3>
+      <ul id="store-suggestions" class="suggestions"></ul>
     </section>
   </main>
 

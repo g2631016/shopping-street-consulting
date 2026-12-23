@@ -2,21 +2,12 @@
   'use strict';
 
   const STREET_INDEX_PATH = 'data/streets.csv';
-  const DISPLAY_COLUMNS = [
-    'shop_name',
-    'industry',
-    'industry_detail',
-    'address',
-    'distance_to_street_m',
-    'zone_judgment',
-    'review_good_summary',
-    'review_bad_summary',
-    'review_source',
-    'review_count',
-    'retrieved_at',
-    'notes',
-  ];
   const EMPTY_TEXT = '未取得';
+  const TABLE_COLUMNS = [
+    'shop_name', 'industry', 'industry_detail', 'address', 'distance_to_street_m',
+    'zone_judgment', 'review_good_summary', 'review_bad_summary', 'review_source',
+    'review_count', 'retrieved_at', 'notes',
+  ];
   const COLUMN_LABELS = {
     shop_name: '店舗名',
     industry: '業種',
@@ -40,12 +31,26 @@
     service: 'サービス',
     other: 'その他',
   };
+  // 商店街に業種が無いときに「未登録」として示す候補
+  const CANDIDATE_INDUSTRIES = ['ramen', 'cafe', 'bakery', 'izakaya', 'retail', 'service'];
+  const ZONES = ['商店街内', '商店街周辺'];
 
+  const $ = (id) => document.getElementById(id);
   const els = {
-    street: document.getElementById('street-select'),
-    industry: document.getElementById('industry-select'),
-    status: document.getElementById('status'),
-    table: document.getElementById('shop-table'),
+    street: $('street-select'),
+    status: $('status'),
+    mapIndustry: $('map-industry'),
+    mapTable: $('shop-table'),
+    compareIndustry: $('compare-industry'),
+    compareNote: $('compare-note'),
+    compareTable: $('compare-table'),
+    cardStore: $('card-store'),
+    card: $('card'),
+    industryBars: $('industry-bars'),
+    zoneBars: $('zone-bars'),
+    summary: $('summary'),
+    streetSuggestions: $('street-suggestions'),
+    storeSuggestions: $('store-suggestions'),
   };
 
   let map;
@@ -115,6 +120,35 @@
     els.status.classList.toggle('error', Boolean(isError));
   }
 
+  function industryLabel(value) {
+    return INDUSTRY_LABELS[value] || value || '未分類';
+  }
+
+  function isEmptyValue(col, value) {
+    return value === '' || (col === 'review_source' && value === 'none');
+  }
+
+  function hasReview(store) {
+    return !isEmptyValue('review_good_summary', store.review_good_summary) ||
+      !isEmptyValue('review_bad_summary', store.review_bad_summary);
+  }
+
+  function fillSelect(select, options, allLabel) {
+    select.replaceChildren();
+    if (allLabel !== undefined) select.append(new Option(allLabel, ''));
+    options.forEach(({ value, label }) => select.append(new Option(label, value)));
+  }
+
+  function industriesInData() {
+    return [...new Set(stores.map((s) => s.industry).filter(Boolean))].sort();
+  }
+
+  function industryOptions() {
+    return industriesInData().map((v) => ({ value: v, label: industryLabel(v) }));
+  }
+
+  // ---- 地図・一覧 ----
+
   function initMap() {
     map = L.map('map');
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -125,22 +159,31 @@
     map.setView([35.6, 139.65], 14);
   }
 
-  function populateIndustries() {
-    const industries = [...new Set(stores.map((s) => s.industry).filter(Boolean))].sort();
-    els.industry.replaceChildren();
-    els.industry.append(new Option('すべて', ''));
-    industries.forEach((name) => els.industry.append(new Option(INDUSTRY_LABELS[name] || name, name)));
+  function renderMap(rows) {
+    markerLayer.clearLayers();
+    const points = [];
+    rows.forEach((store) => {
+      const lat = Number(store.lat);
+      const lon = Number(store.lon);
+      if (store.lat === '' || store.lon === '' || Number.isNaN(lat) || Number.isNaN(lon)) return;
+      const popup = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = store.shop_name;
+      const detail = document.createElement('div');
+      detail.textContent = `${industryLabel(store.industry)} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
+      popup.append(title, detail);
+      L.marker([lat, lon]).bindPopup(popup).addTo(markerLayer);
+      points.push([lat, lon]);
+    });
+    if (points.length > 0) {
+      map.fitBounds(points, { padding: [24, 24], maxZoom: 16 });
+    }
   }
 
-  function isEmptyValue(col, value) {
-    return value === '' || (col === 'review_source' && value === 'none');
-  }
-
-  function renderTable(rows) {
-    // 全店で空の列は表示しない（口コミ等を転記すると自動で現れる）
-    const cols = DISPLAY_COLUMNS.filter((c) => columns.includes(c) && stores.some((s) => !isEmptyValue(c, s[c])));
-    const thead = els.table.tHead;
-    const tbody = els.table.tBodies[0];
+  function renderMapTable(rows) {
+    const cols = TABLE_COLUMNS.filter((c) => columns.includes(c) && stores.some((s) => !isEmptyValue(c, s[c])));
+    const thead = els.mapTable.tHead;
+    const tbody = els.mapTable.tBodies[0];
     thead.replaceChildren();
     tbody.replaceChildren();
 
@@ -161,7 +204,7 @@
           td.textContent = EMPTY_TEXT;
           td.classList.add('empty');
         } else {
-          td.textContent = c === 'industry' ? INDUSTRY_LABELS[value] || value : value;
+          td.textContent = c === 'industry' ? industryLabel(value) : value;
         }
         tr.append(td);
       });
@@ -169,63 +212,305 @@
     });
   }
 
-  function renderMarkers(rows) {
-    markerLayer.clearLayers();
-    const points = [];
-    rows.forEach((store) => {
-      const lat = Number(store.lat);
-      const lon = Number(store.lon);
-      if (store.lat === '' || store.lon === '' || Number.isNaN(lat) || Number.isNaN(lon)) return;
-      const popup = document.createElement('div');
-      const title = document.createElement('strong');
-      title.textContent = store.shop_name;
-      const detail = document.createElement('div');
-      detail.textContent = `${INDUSTRY_LABELS[store.industry] || store.industry} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
-      popup.append(title, detail);
-      L.marker([lat, lon]).bindPopup(popup).addTo(markerLayer);
-      points.push([lat, lon]);
-    });
-    if (points.length > 0) {
-      map.fitBounds(points, { padding: [24, 24], maxZoom: 16 });
-    }
-  }
-
-  function applyFilter() {
-    const industry = els.industry.value;
+  function renderMapTab() {
+    const industry = els.mapIndustry.value;
     const rows = industry ? stores.filter((s) => s.industry === industry) : stores;
     const withoutCoords = rows.filter((s) => s.lat === '' || s.lon === '').length;
-    renderTable(rows);
-    renderMarkers(rows);
+    renderMapTable(rows);
+    renderMap(rows);
     setStatus(`表示 ${rows.length} 件 / 全 ${stores.length} 件` +
       (withoutCoords ? `（座標なし ${withoutCoords} 件は地図に表示されません）` : ''));
+  }
+
+  // ---- 同業比較 ----
+
+  function renderCompare() {
+    const industry = els.compareIndustry.value;
+    const rows = stores.filter((s) => s.industry === industry);
+    const thead = els.compareTable.tHead;
+    const tbody = els.compareTable.tBodies[0];
+    thead.replaceChildren();
+    tbody.replaceChildren();
+
+    if (rows.length === 0) {
+      els.compareNote.textContent = '該当する店舗がありません。';
+      return;
+    }
+    const inside = rows.filter((s) => s.zone_judgment === ZONES[0]).length;
+    const reviewed = rows.filter(hasReview).length;
+    els.compareNote.textContent =
+      `${industryLabel(industry)} ${rows.length} 軒（商店街内 ${inside} / 周辺 ${rows.length - inside}）。` +
+      `口コミを入力済みは ${reviewed} 軒です。未取得の項目は「${EMPTY_TEXT}」と表示しています。`;
+
+    const headRow = document.createElement('tr');
+    const corner = document.createElement('th');
+    corner.textContent = '項目';
+    headRow.append(corner);
+    rows.forEach((s) => {
+      const th = document.createElement('th');
+      th.textContent = s.shop_name;
+      headRow.append(th);
+    });
+    thead.append(headRow);
+
+    const fields = ['industry_detail', 'address', 'distance_to_street_m', 'zone_judgment',
+      'review_good_summary', 'review_bad_summary', 'review_count', 'notes'];
+    fields.forEach((field) => {
+      const tr = document.createElement('tr');
+      const label = document.createElement('th');
+      label.textContent = COLUMN_LABELS[field] || field;
+      tr.append(label);
+      rows.forEach((s) => {
+        const td = document.createElement('td');
+        const value = s[field];
+        if (isEmptyValue(field, value)) {
+          td.textContent = EMPTY_TEXT;
+          td.classList.add('empty');
+        } else {
+          td.textContent = value;
+        }
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+  }
+
+  // ---- 店舗カルテ ----
+
+  function dataRow(label, value) {
+    const wrap = document.createElement('div');
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    if (isEmptyValue(label, value)) {
+      dd.textContent = EMPTY_TEXT;
+      dd.classList.add('empty');
+    } else {
+      dd.textContent = value;
+    }
+    wrap.append(dt, dd);
+    return wrap;
+  }
+
+  function renderCard() {
+    const store = stores[els.cardStore.value];
+    els.card.replaceChildren();
+    if (!store) return;
+
+    const title = document.createElement('h2');
+    title.textContent = store.shop_name;
+    const meta = document.createElement('p');
+    meta.className = 'note';
+    meta.textContent = `${industryLabel(store.industry)} ・ ${store.zone_judgment || '判定なし'} ・ 商店街から ${store.distance_to_street_m || '-'}m`;
+
+    const dl = document.createElement('dl');
+    dl.className = 'card-grid';
+    [
+      ['住所', store.address],
+      ['業種詳細', store.industry_detail],
+      ['口コミ（良い点）', store.review_good_summary],
+      ['口コミ（悪い点）', store.review_bad_summary],
+      ['口コミ件数', store.review_count],
+      ['取得日', store.retrieved_at],
+      ['備考', store.notes],
+    ].forEach(([label, value]) => dl.append(dataRow(label, value)));
+
+    const sameIndustry = stores.filter((s) => s !== store && s.industry === store.industry);
+    const peers = document.createElement('p');
+    peers.className = 'note';
+    peers.textContent = sameIndustry.length
+      ? `同業（${industryLabel(store.industry)}）: ${sameIndustry.map((s) => s.shop_name).join('、')}`
+      : `この商店街に同業（${industryLabel(store.industry)}）は他にありません。`;
+
+    const heading = document.createElement('h3');
+    heading.textContent = 'この店舗の改善の仮説';
+    const list = document.createElement('ul');
+    list.className = 'suggestions';
+    storeSuggestions(store).forEach((text) => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.append(li);
+    });
+    if (list.children.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = '目立った課題は見つかりませんでした。';
+      list.append(li);
+    }
+
+    els.card.append(title, meta, dl, peers, heading, list);
+  }
+
+  // ---- 業種構成 ----
+
+  function renderBars(container, entries) {
+    container.replaceChildren();
+    const max = Math.max(1, ...entries.map((e) => e.count));
+    entries.forEach(({ label, count }) => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      const name = document.createElement('span');
+      name.className = 'bar-label';
+      name.textContent = label;
+      const track = document.createElement('div');
+      track.className = 'bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'bar-fill';
+      fill.style.width = `${Math.round((count / max) * 100)}%`;
+      track.append(fill);
+      const value = document.createElement('span');
+      value.className = 'bar-value';
+      value.textContent = `${count} 件`;
+      row.append(name, track, value);
+      container.append(row);
+    });
+  }
+
+  function renderStructure() {
+    const industries = [...new Set([...CANDIDATE_INDUSTRIES, ...industriesInData()])];
+    renderBars(els.industryBars, industries.map((v) => ({
+      label: industryLabel(v),
+      count: stores.filter((s) => s.industry === v).length,
+    })));
+    renderBars(els.zoneBars, ZONES.map((z) => ({
+      label: z,
+      count: stores.filter((s) => s.zone_judgment === z).length,
+    })));
+  }
+
+  // ---- 改善の仮説（ルールベース） ----
+
+  function storeSuggestions(store) {
+    const out = [];
+    if (!hasReview(store)) {
+      out.push('口コミが未取得です。Googleマップ・食べログの要約を転記すると、良い点・悪い点を比べられます。');
+    }
+    if (store.lat === '' || store.lon === '') {
+      out.push('座標がないため地図に表示されません。住所から座標を補ってください。');
+    }
+    if (store.zone_judgment === ZONES[1] && Number(store.distance_to_street_m) > 500) {
+      out.push('商店街から500m超です。通り沿いの案内や共同企画で、来街者の回遊を促す余地があります。');
+    }
+    const sameArea = stores.filter((s) => s !== store && s.industry === store.industry &&
+      s.zone_judgment === store.zone_judgment).length;
+    if (store.industry && sameArea >= 1) {
+      out.push(`同業が同じ判定エリアに ${sameArea + 1} 軒あります。提供時間・テイクアウト・客層などの違いを比べると、打ち手が見えます。`);
+    }
+    return out;
+  }
+
+  function streetSuggestions() {
+    const out = [];
+    const reviewed = stores.filter(hasReview).length;
+    if (reviewed === 0) {
+      out.push('口コミが1件もありません。まず全店の口コミ要約を転記すると、業種ごとの比較ができます。');
+    }
+    CANDIDATE_INDUSTRIES.forEach((v) => {
+      if (!stores.some((s) => s.industry === v)) {
+        out.push(`${industryLabel(v)}が未登録です。空き店舗の誘致や、既存店との連携企画の候補になり得ます。`);
+      }
+    });
+    const cafes = stores.filter((s) => s.industry === 'cafe').length;
+    if (cafes >= 3) {
+      out.push(`カフェが ${cafes} 軒あります。テイクアウトや時間帯など、店ごとの差別化を比べる価値があります。`);
+    }
+    if (stores.some((s) => s.industry === 'bakery') && cafes > 0) {
+      out.push('パン屋とカフェがあるため、朝の共同セット企画の候補になり得ます。');
+    }
+    return out;
+  }
+
+  function renderSuggestions() {
+    els.streetSuggestions.replaceChildren();
+    els.storeSuggestions.replaceChildren();
+    const street = streetSuggestions();
+    street.forEach((text) => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      els.streetSuggestions.append(li);
+    });
+    if (street.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = '商店街全体で目立った課題は見つかりませんでした。';
+      els.streetSuggestions.append(li);
+    }
+    stores.forEach((store) => {
+      storeSuggestions(store).forEach((text) => {
+        const li = document.createElement('li');
+        li.textContent = `${store.shop_name}：${text}`;
+        els.storeSuggestions.append(li);
+      });
+    });
+  }
+
+  function renderSummary() {
+    const reviewed = stores.filter(hasReview).length;
+    const dates = stores.map((s) => s.retrieved_at).filter(Boolean).sort();
+    const items = [
+      ['店舗数', `${stores.length} 軒`],
+      ['商店街内 / 周辺', `${stores.filter((s) => s.zone_judgment === ZONES[0]).length} / ${stores.filter((s) => s.zone_judgment === ZONES[1]).length}`],
+      ['口コミ入力済み', `${reviewed} / ${stores.length} 軒`],
+      ['業種の数', `${industriesInData().length} 種類`],
+      ['最新の取得日', dates.length ? dates[dates.length - 1] : EMPTY_TEXT],
+    ];
+    els.summary.replaceChildren();
+    items.forEach(([label, value]) => {
+      const card = document.createElement('div');
+      card.className = 'summary-item';
+      const k = document.createElement('span');
+      k.textContent = label;
+      const v = document.createElement('strong');
+      v.textContent = value;
+      card.append(k, v);
+      els.summary.append(card);
+    });
+  }
+
+  // ---- 読み込み・画面の組み立て ----
+
+  function populateAll() {
+    fillSelect(els.mapIndustry, industryOptions(), 'すべて');
+    fillSelect(els.compareIndustry, industryOptions());
+    fillSelect(els.cardStore, stores.map((s, idx) => ({ value: idx, label: s.shop_name })));
+    renderMapTab();
+    renderCompare();
+    renderCard();
+    renderStructure();
+    renderSummary();
+    renderSuggestions();
   }
 
   async function loadStreet(street) {
     setStatus('読み込み中…');
     stores = await fetchCsv(street.dataset);
     columns = stores.length ? Object.keys(stores[0]) : [];
-    populateIndustries();
-    applyFilter();
+    populateAll();
   }
 
-  async function init() {
-    initMap();
-    try {
-      const streets = await fetchCsv(STREET_INDEX_PATH);
-      if (streets.length === 0) throw new Error('商店街の索引（data/streets.csv）が空です');
-
-      streets.forEach((s, idx) => els.street.append(new Option(s.street_name, idx)));
-      els.street.addEventListener('change', () => loadStreet(streets[els.street.value]).catch(showError));
-      els.industry.addEventListener('change', applyFilter);
-
-      await loadStreet(streets[0]);
-    } catch (err) {
-      showError(err);
-    }
+  function showTab(id) {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === id));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === id));
+    if (id === 'tab-map' && map) map.invalidateSize();
   }
 
   function showError(err) {
     setStatus(err.message || String(err), true);
+  }
+
+  async function init() {
+    initMap();
+    document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    els.mapIndustry.addEventListener('change', renderMapTab);
+    els.compareIndustry.addEventListener('change', renderCompare);
+    els.cardStore.addEventListener('change', renderCard);
+    try {
+      const streets = await fetchCsv(STREET_INDEX_PATH);
+      if (streets.length === 0) throw new Error('商店街の索引（data/streets.csv）が空です');
+      fillSelect(els.street, streets.map((s, idx) => ({ value: idx, label: s.street_name })));
+      els.street.addEventListener('change', () => loadStreet(streets[els.street.value]).catch(showError));
+      await loadStreet(streets[0]);
+    } catch (err) {
+      showError(err);
+    }
   }
 
   init();
