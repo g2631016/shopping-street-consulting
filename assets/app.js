@@ -526,7 +526,7 @@
   }
 
   function renderStructure() {
-    const keys = GROUP_ORDER.filter((k) => CANDIDATE_INDUSTRIES.includes(k) || stores.some((s) => groupOf(s) === k));
+    const keys = GROUP_ORDER.filter((k) => stores.some((s) => groupOf(s) === k));
     renderBars(els.industryBars, keys.map((k) => ({
       label: groupLabel(k),
       count: stores.filter((s) => groupOf(s) === k).length,
