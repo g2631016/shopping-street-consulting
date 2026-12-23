@@ -184,6 +184,17 @@
     return [...list].sort((a, b) => rank(a) - rank(b));
   }
 
+  // 同じ店舗名が複数あるときは、判定と距離を添えて区別する
+  function labelDuplicateNames(list) {
+    const counts = {};
+    list.forEach((s) => { counts[s.shop_name] = (counts[s.shop_name] || 0) + 1; });
+    list.forEach((s) => {
+      s.display = counts[s.shop_name] > 1
+        ? `${s.shop_name}（${s.zone_judgment || '判定なし'}・${s.distance_to_street_m || '-'}m）`
+        : s.shop_name;
+    });
+  }
+
   // ---- 地図・一覧 ----
 
   function reviewsOf(store) {
@@ -299,7 +310,7 @@
       if (store.lat === '' || store.lon === '' || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const popup = document.createElement('div');
       const title = document.createElement('strong');
-      title.textContent = store.shop_name;
+      title.textContent = store.display;
       const detail = document.createElement('div');
       detail.textContent = `${industryLabel(store.industry)} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
       popup.append(title, detail);
@@ -383,7 +394,7 @@
     headRow.append(corner);
     rows.forEach((s) => {
       const th = document.createElement('th');
-      th.textContent = s.shop_name;
+      th.textContent = s.display;
       headRow.append(th);
     });
     thead.append(headRow);
@@ -456,7 +467,7 @@
     if (!store) return;
 
     const title = document.createElement('h2');
-    title.textContent = store.shop_name;
+    title.textContent = store.display;
     const meta = document.createElement('p');
     meta.className = 'meta';
     const zone = document.createElement('span');
@@ -479,7 +490,7 @@
     const peers = document.createElement('p');
     peers.className = 'note';
     peers.textContent = sameIndustry.length
-      ? `同業（${industryLabel(store.industry)}）: ${sameIndustry.map((s) => s.shop_name).join('、')}`
+      ? `同業（${industryLabel(store.industry)}）: ${sameIndustry.map((s) => s.display).join('、')}`
       : `この商店街に同業（${industryLabel(store.industry)}）は他にありません。`;
 
     const heading = document.createElement('h3');
@@ -604,7 +615,7 @@
     stores.forEach((store) => {
       storeSuggestions(store).forEach((text) => {
         const li = document.createElement('li');
-        li.textContent = `${store.shop_name}：${text}`;
+        li.textContent = `${store.display}：${text}`;
         els.storeSuggestions.append(li);
       });
     });
@@ -639,7 +650,7 @@
   function populateAll() {
     fillSelect(els.mapIndustry, groupOptions(), 'すべて');
     fillSelect(els.compareIndustry, groupOptions());
-    fillSelect(els.cardStore, stores.map((s, idx) => ({ value: idx, label: s.shop_name })));
+    fillSelect(els.cardStore, stores.map((s, idx) => ({ value: idx,     label: s.display })));
     renderMapTab();
     renderCompare();
     renderCard();
@@ -651,6 +662,7 @@
   async function loadStreet(street) {
     setStatus('読み込み中…');
     stores = sortByGroup(await fetchCsv(street.dataset));
+    labelDuplicateNames(stores);
     reviews = await loadReviews(street.dataset);
     columns = stores.length ? Object.keys(stores[0]) : [];
     populateAll();
