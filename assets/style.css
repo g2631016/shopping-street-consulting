@@ -443,6 +443,70 @@ td.empty {
   line-height: 1.6;
 }
 
+.reviews h3 {
+  margin-top: 20px;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review {
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid #16a34a;
+  border-radius: 10px;
+}
+
+.review-bad {
+  border-left-color: var(--warn);
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.sentiment,
+.category {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.sentiment {
+  background: #e7f7ed;
+  color: #166534;
+}
+
+.review-bad .sentiment {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.category {
+  background: #f1f3f2;
+  color: #374151;
+}
+
+.review-meta {
+  color: var(--muted);
+}
+
+.review-body {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+
 footer {
   max-width: 1200px;
   margin: 0 auto;

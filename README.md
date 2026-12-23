@@ -26,6 +26,23 @@
 
 コードの変更は不要です。
 
+### 口コミを入れる
+
+掲載元（Googleマップ・食べログ）の要約を、人が読んで `data/<商店街フォルダ>/reviews.csv` に1行ずつ転記します。1行 = 1件の口コミ要約です。
+
+| 列 | 内容 |
+|---|---|
+| `review_id` | 一意の番号（例: `R0001`） |
+| `shop_id` | 店舗の `shop_id`（比較 CSV と同じ値） |
+| `platform` | 掲載元（`google_maps` / `tabelog`） |
+| `rating` | 掲載元の評価点（任意） |
+| `posted_on` | 投稿日（`YYYY-MM-DD`、任意） |
+| `sentiment` | `good`（良い点）/ `bad`（改善要望） |
+| `category` | `taste` / `price` / `service` / `wait` / `atmosphere` / `other` |
+| `summary` | 要約（本文の丸写しはしない） |
+
+転記すると、カルテ・同業比較・改善の仮説に自動で反映されます。
+
 ## ドキュメント
 
 - [データ項目定義](docs/data-schema.md): 汎用データ項目（エンティティ・主なフィールド・関係）

@@ -57,6 +57,17 @@
   let markerLayer;
   let stores = [];
   let columns = [];
+  let reviews = [];
+
+  const REVIEW_CATEGORY_LABELS = {
+    taste: '味',
+    price: '価格',
+    service: '接客',
+    wait: '待ち時間',
+    atmosphere: '雰囲気',
+    other: 'その他',
+  };
+  const SENTIMENT_LABELS = { good: '良い点', bad: '改善要望' };
 
   // Parses CSV text, supporting quoted fields, escaped quotes and CRLF line endings.
   function parseCsv(text) {
@@ -129,7 +140,8 @@
   }
 
   function hasReview(store) {
-    return !isEmptyValue('review_good_summary', store.review_good_summary) ||
+    return reviewsOf(store).length > 0 ||
+      !isEmptyValue('review_good_summary', store.review_good_summary) ||
       !isEmptyValue('review_bad_summary', store.review_bad_summary);
   }
 
@@ -148,6 +160,80 @@
   }
 
   // ---- 地図・一覧 ----
+
+  function reviewsOf(store) {
+    return reviews.filter((r) => r.shop_id === store.shop_id);
+  }
+
+  // 件数の多いカテゴリを「味 2・待ち時間 1」の形式で返す（口コミがなければ空文字）
+  function categorySummary(store, sentiment) {
+    return topCategories(reviewsOf(store).filter((r) => r.sentiment === sentiment))
+      .map((c) => `${c.label} ${c.count}`).join('・');
+  }
+
+  function topCategories(list) {
+    const counts = {};
+    list.forEach((r) => {
+      const key = r.category || 'other';
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({ key, label: REVIEW_CATEGORY_LABELS[key] || key, count }));
+  }
+
+  function reviewBlock(store) {
+    const list = reviewsOf(store);
+    const wrap = document.createElement('div');
+    wrap.className = 'reviews';
+    const heading = document.createElement('h3');
+    heading.textContent = `口コミ（${list.length} 件）`;
+    wrap.append(heading);
+
+    if (list.length === 0) {
+      const note = document.createElement('p');
+      note.className = 'note';
+      note.textContent = '口コミは未入力です。掲載元の要約を data/oyamadai/reviews.csv に追加すると表示されます。';
+      wrap.append(note);
+      return wrap;
+    }
+
+    const ul = document.createElement('ul');
+    ul.className = 'review-list';
+    list.forEach((r) => {
+      const li = document.createElement('li');
+      li.className = `review review-${r.sentiment || 'good'}`;
+      const head = document.createElement('div');
+      head.className = 'review-head';
+      const sentiment = document.createElement('span');
+      sentiment.className = 'sentiment';
+      sentiment.textContent = SENTIMENT_LABELS[r.sentiment] || '口コミ';
+      const category = document.createElement('span');
+      category.className = 'category';
+      category.textContent = REVIEW_CATEGORY_LABELS[r.category] || r.category || 'その他';
+      const meta = document.createElement('span');
+      meta.className = 'review-meta';
+      meta.textContent = [r.platform, r.rating ? `★${r.rating}` : '', r.posted_on].filter(Boolean).join(' ・ ');
+      head.append(sentiment, category, meta);
+      const body = document.createElement('p');
+      body.className = 'review-body';
+      body.textContent = r.summary || EMPTY_TEXT;
+      li.append(head, body);
+      ul.append(li);
+    });
+    wrap.append(ul);
+    return wrap;
+  }
+
+  // 口コミの読み込み（口コミファイルがない商店街は空として扱う）
+  async function loadReviews(datasetPath) {
+    const path = datasetPath.replace(/[^/]+$/, 'reviews.csv');
+    try {
+      return (await fetchCsv(path)).filter((r) => r.shop_id);
+    } catch (err) {
+      return [];
+    }
+  }
 
   function makeChip(value) {
     const chip = document.createElement('span');
@@ -284,6 +370,29 @@
       });
       tbody.append(tr);
     });
+
+    [
+      ['口コミ件数', (s) => String(reviewsOf(s).length)],
+      ['良い点（カテゴリ別）', (s) => categorySummary(s, 'good')],
+      ['改善要望（カテゴリ別）', (s) => categorySummary(s, 'bad')],
+    ].forEach(([label, pick]) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.textContent = label;
+      tr.append(th);
+      rows.forEach((s) => {
+        const td = document.createElement('td');
+        const value = pick(s);
+        if (value === '') {
+          td.textContent = EMPTY_TEXT;
+          td.classList.add('empty');
+        } else {
+          td.textContent = value;
+        }
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
   }
 
   // ---- 店舗カルテ ----
@@ -350,7 +459,7 @@
       list.append(li);
     }
 
-    els.card.append(title, meta, dl, peers, heading, list);
+    els.card.append(title, meta, dl, reviewBlock(store), peers, heading, list);
   }
 
   // ---- 業種構成 ----
@@ -400,6 +509,10 @@
     if (store.lat === '' || store.lon === '') {
       out.push('座標がないため地図に表示されません。住所から座標を補ってください。');
     }
+    const badTop = topCategories(reviewsOf(store).filter((r) => r.sentiment === 'bad'))[0];
+    if (badTop) {
+      out.push(`改善要望は「${badTop.label}」に関するものが多いです（${badTop.count}件）。該当する点の見直しを検討できます。`);
+    }
     if (store.zone_judgment === ZONES[1] && Number(store.distance_to_street_m) > 500) {
       out.push('商店街から500m超です。通り沿いの案内や共同企画で、来街者の回遊を促す余地があります。');
     }
@@ -416,6 +529,10 @@
     const reviewed = stores.filter(hasReview).length;
     if (reviewed === 0) {
       out.push('口コミが1件もありません。まず全店の口コミ要約を転記すると、業種ごとの比較ができます。');
+    }
+    const badTop = topCategories(reviews.filter((r) => r.sentiment === 'bad'))[0];
+    if (badTop && badTop.count >= 2) {
+      out.push(`改善要望は「${badTop.label}」が最多（${badTop.count}件）です。商店街全体で共有できる課題かもしれません。`);
     }
     CANDIDATE_INDUSTRIES.forEach((v) => {
       if (!stores.some((s) => s.industry === v)) {
@@ -461,6 +578,7 @@
     const items = [
       ['店舗数', `${stores.length} 軒`],
       ['商店街内 / 周辺', `${stores.filter((s) => s.zone_judgment === ZONES[0]).length} / ${stores.filter((s) => s.zone_judgment === ZONES[1]).length}`],
+      ['口コミ件数', `${reviews.length} 件`],
       ['口コミ入力済み', `${reviewed} / ${stores.length} 軒`],
       ['業種の数', `${industriesInData().length} 種類`],
       ['最新の取得日', dates.length ? dates[dates.length - 1] : EMPTY_TEXT],
@@ -495,6 +613,7 @@
   async function loadStreet(street) {
     setStatus('読み込み中…');
     stores = await fetchCsv(street.dataset);
+    reviews = await loadReviews(street.dataset);
     columns = stores.length ? Object.keys(stores[0]) : [];
     populateAll();
   }
