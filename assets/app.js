@@ -43,6 +43,7 @@
   const els = {
     street: $('street-select'),
     status: $('status'),
+    streetLink: $('street-osm-link'),
     mapIndustry: $('map-industry'),
     mapTable: $('shop-table'),
     compareIndustry: $('compare-industry'),
@@ -284,6 +285,16 @@
     }
   }
 
+  function osmLink(id, text) {
+    const a = document.createElement('a');
+    a.href = `https://www.openstreetmap.org/${id}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.className = 'ext-link';
+    a.textContent = text;
+    return a;
+  }
+
   function makeChip(value) {
     const chip = document.createElement('span');
     chip.className = `chip chip-${value || 'other'}`;
@@ -310,7 +321,7 @@
       if (store.lat === '' || store.lon === '' || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const popup = document.createElement('div');
       const title = document.createElement('strong');
-      title.textContent = store.display;
+      title.append(osmLink(store.shop_id, store.display));
       const detail = document.createElement('div');
       detail.textContent = `${industryLabel(store.industry)} / 距離 ${store.distance_to_street_m || '-'}m / ${store.zone_judgment || '-'}`;
       popup.append(title, detail);
@@ -348,6 +359,8 @@
         } else {
           if (c === 'industry') {
             td.append(makeChip(value));
+          } else if (c === 'shop_name') {
+            td.append(osmLink(store.shop_id, value));
           } else {
             td.textContent = value;
           }
@@ -394,7 +407,7 @@
     headRow.append(corner);
     rows.forEach((s) => {
       const th = document.createElement('th');
-      th.textContent = s.display;
+      th.append(osmLink(s.shop_id, s.display));
       headRow.append(th);
     });
     thead.append(headRow);
@@ -467,7 +480,7 @@
     if (!store) return;
 
     const title = document.createElement('h2');
-    title.textContent = store.display;
+    title.append(osmLink(store.shop_id, store.display));
     const meta = document.createElement('p');
     meta.className = 'meta';
     const zone = document.createElement('span');
@@ -662,6 +675,8 @@
   async function loadStreet(street) {
     setStatus('読み込み中…');
     stores = sortByGroup(await fetchCsv(street.dataset));
+    els.streetLink.href = `https://www.openstreetmap.org/${street.street_osm_id}`;
+    els.streetLink.textContent = `${street.street_name}の道路をOpenStreetMapで見る`;
     labelDuplicateNames(stores);
     reviews = await loadReviews(street.dataset);
     columns = stores.length ? Object.keys(stores[0]) : [];

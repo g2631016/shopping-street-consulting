@@ -90,9 +90,25 @@ body {
 }
 
 .status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   max-width: 1200px;
   margin: 0 auto;
   padding: 10px 20px 0;
+}
+
+.ext-link {
+  color: var(--accent);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ext-link:hover {
+  opacity: 0.8;
 }
 
 .status {
